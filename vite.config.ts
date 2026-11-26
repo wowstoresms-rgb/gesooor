@@ -5,9 +5,13 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
-  let resolvedOutDir = 'dist';
+  let resolvedOutDir = 'docs';
   return {
-    base: './',
+    base: '/gesoooor/',
+    build: {
+      outDir: 'docs',
+      emptyOutDir: true,
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -15,25 +19,32 @@ export default defineConfig(() => {
         name: 'github-pages-spa-files',
         apply: 'build',
         configResolved(config) {
-          resolvedOutDir = config.build.outDir || 'dist';
+          resolvedOutDir = config.build.outDir || 'docs';
         },
         closeBundle(error?: Error): void {
           if (error) {
             return;
           }
-          const outPath = path.resolve(__dirname, resolvedOutDir);
+          const rootDir = import.meta.dirname;
+          const outPath = path.resolve(rootDir, resolvedOutDir);
           if (!fs.existsSync(outPath)) {
             return;
           }
+          // Remove uploaded workspace attachment artifacts copied from public/assets/aistudio
+          const copiedAistudio = path.join(outPath, 'assets', 'aistudio');
+          if (fs.existsSync(copiedAistudio)) {
+            fs.rmSync(copiedAistudio, {recursive: true, force: true});
+          }
           // Copy src/assets if present
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const srcAssets = path.resolve(rootDir, 'src/assets');
           const distAssets = path.resolve(outPath, 'src/assets');
           if (fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
-          // Create .nojekyll so GitHub Pages never strips files or folders
+          // Create .nojekyll and nojekyll so GitHub Pages serves all assets directly
           fs.writeFileSync(path.join(outPath, '.nojekyll'), '', 'utf-8');
-          // Copy index.html to 404.html for GitHub Pages SPA routing (/haram-live)
+          fs.writeFileSync(path.join(outPath, 'nojekyll'), '', 'utf-8');
+          // Copy index.html to 404.html for GitHub Pages SPA fallback
           const indexHtml = path.join(outPath, 'index.html');
           if (fs.existsSync(indexHtml)) {
             fs.copyFileSync(indexHtml, path.join(outPath, '404.html'));
@@ -43,7 +54,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {
